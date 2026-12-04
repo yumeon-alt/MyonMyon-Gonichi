@@ -19,12 +19,32 @@
   const pdfDownloadBtn = document.getElementById("pdfDownloadBtn");
   const pdfPath = document.getElementById("pdfPath");
 
+  // プレビュー拡大モーダル用要素
+  const pdfPreviewModal = document.getElementById("pdfPreviewModal");
+  const pdfPreviewImg = document.getElementById("pdfPreviewImg");
+  const pdfPreviewName = document.getElementById("pdfPreviewName");
+
   let pdfPages = [];
   let currentViewMode = "thumb";
   let uniquePageId = 1;
   let draggedIndex = null;
   let targetInsertIndex = null;
   let generatedPdfBlob = null;
+
+  // プレビュー拡大表示処理
+  function openPdfPreview(imageSrc, fileName) {
+    if (!pdfPreviewModal || !pdfPreviewImg) return;
+    pdfPreviewImg.src = imageSrc;
+    if (pdfPreviewName) pdfPreviewName.textContent = fileName || "";
+    pdfPreviewModal.style.display = "flex";
+  }
+
+  // プレビューモーダルの閉じるイベント
+  if (pdfPreviewModal) {
+    pdfPreviewModal.addEventListener("click", () => {
+      pdfPreviewModal.style.display = "none";
+    });
+  }
 
   function setPdfStatus(msg, isError = false) {
     if (!pdfStatus) return;
@@ -214,7 +234,7 @@
         const pdf = await loadingTask.promise;
         const page = await pdf.getPage(1);
 
-        const viewport = page.getViewport({ scale: 0.3 });
+        const viewport = page.getViewport({ scale: 0.8 });
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d");
         canvas.height = viewport.height;
@@ -274,25 +294,29 @@
         const card = document.createElement("div");
         card.className = "pdf-page-item-card";
         card.dataset.index = index;
-        card.draggable = true;
+        card.draggable = true; // 常時ドラッグ可能に変更
 
         setupDragEvents(card, index, "thumb", pdfDropZone);
 
         const thumbWrapper = document.createElement("div");
         thumbWrapper.className = "thumb-wrapper";
 
-        if (page.thumbUrl) {
-          const img = document.createElement("img");
-          img.src = page.thumbUrl;
-          thumbWrapper.appendChild(img);
-        } else {
-          thumbWrapper.innerHTML = `<img src="images/pdf.png" style="width: 48px; height: 48px; object-fit: contain;" alt="PDF">`;
-        }
+        const imgSrc = page.thumbUrl || "images/pdf.png";
+        const img = document.createElement("img");
+        img.src = imgSrc;
+        img.alt = page.displayName;
+        thumbWrapper.appendChild(img);
 
         const nameSpan = document.createElement("span");
         nameSpan.className = "file-name";
-        nameSpan.style.pointerEvents = "none";
         nameSpan.textContent = page.displayName;
+
+        // ダブルクリック（dblclick）で拡大モーダル表示
+        card.addEventListener("dblclick", (e) => {
+          if (e.target.closest("button")) return;
+          e.stopPropagation();
+          openPdfPreview(imgSrc, page.displayName);
+        });
 
         const ctrlArea = document.createElement("div");
         ctrlArea.className = "ctrl-area";
@@ -339,11 +363,10 @@
         const row = document.createElement("div");
         row.className = "file-item";
         row.dataset.index = index;
-        row.draggable = true;
+        row.draggable = true; // 常時ドラッグ可能に変更
         row.style.display = "flex";
         row.style.alignItems = "center";
         row.style.justifyContent = "space-between";
-        row.style.cursor = "grab";
 
         setupDragEvents(row, index, "text", pdfDropZone);
 
@@ -358,8 +381,16 @@
         name.style.textOverflow = "ellipsis";
         name.style.whiteSpace = "nowrap";
         name.style.marginRight = "10px";
-        name.style.pointerEvents = "none";
         name.textContent = page.displayName;
+
+        const imgSrc = page.thumbUrl || "images/pdf.png";
+
+        // ダブルクリックで拡大モーダル表示
+        row.addEventListener("dblclick", (e) => {
+          if (e.target.closest("button")) return;
+          e.stopPropagation();
+          openPdfPreview(imgSrc, page.displayName);
+        });
 
         const ctrlArea = document.createElement("div");
         ctrlArea.style.display = "flex";
@@ -416,18 +447,24 @@
     }
   }
 
+  // ドラッグ操作（待機時間なし・即時反応）
   function setupDragEvents(element, index, mode, container) {
     element.addEventListener("dragstart", (e) => {
+      // ボタンを押してドラッグを開始した場合はキャンセル
+      if (e.target.closest("button")) {
+        e.preventDefault();
+        return;
+      }
       draggedIndex = index;
       targetInsertIndex = null;
-      element.style.opacity = "0.3";
+      element.classList.add("is-dragging-active");
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", index);
     });
 
     element.addEventListener("dragend", (e) => {
       e.preventDefault();
-      element.style.opacity = "1";
+      element.classList.remove("is-dragging-active");
       commitMove();
     });
 

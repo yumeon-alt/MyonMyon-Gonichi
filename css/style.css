@@ -546,4 +546,20 @@ body {
   .file-list.icon-view {
     gap: 8px !important;
   }
+  /* ===== PDF長押し浮き上がりモーション ===== */
+.pdf-page-item-card,
+.file-list .file-item {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  user-select: none;
+}
+
+/* 長押し時に浮き上がる状態 */
+.is-dragging-active {
+  transform: scale(1.06) translateY(-4px) !important;
+  box-shadow: 0 10px 20px rgba(101, 89, 187, 0.3) !important;
+  border-color: #6559bb !important;
+  opacity: 0.9 !important;
+  z-index: 50 !important;
+  cursor: grabbing !important;
+}
 }
